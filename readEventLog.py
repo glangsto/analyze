@@ -1,6 +1,10 @@
 #/bin/python
 # read in log files from matchevents.py and plot and analyze
 #HISTORY
+#26Dec05 GIL Add verbose options to aid in debugging
+#26Dec04 GIL Add a help example
+#26Jul08 GIL optionally allow showing galactic latitude durations
+#26Jul03 GIL show galactic observation histogram and only all counts
 #26Jun16 GIL Event counts sorted, now overplot
 #26Jun15 GIL sort all types of events F=<10, X>=10, C>=100, M>=1000
 #26Jun08 GIL clean up event type matching, add labels
@@ -34,9 +38,6 @@ import GalacticHistogram
 import radioastronomy
 import nameToIndex
 
-# temporarily turn on/off debugging
-verbose = True
-verbose = False
 barcolors = ["gold", "orange", "magenta", "crimson", "darkmagenta", \
                  "mistyrose", "wheat", "lightgrey", "mintcream"]
 barlabels = ["Events", "N < 10", "N > 9", "N > 99", "N > 999", \
@@ -334,7 +335,8 @@ def plotHistogram( nDay, dates, eventCounts, title = ""):
 
 def plotGalactic( bdates, bfiles, bmjds, bteles, bflags, blons, \
                   blats, bras, bdecs, flag = " ", title = "", date="", \
-                  color="", label="", degrees = 4., show=True):
+                  color="", label="", degrees = 4., show=True, \
+                  verbose = False):
     """
     plot Events in a histograms of Galactic latitude bin
     where:
@@ -342,9 +344,11 @@ def plotGalactic( bdates, bfiles, bmjds, bteles, bflags, blons, \
     dates - YYmmmDD string for each date of observation
     
     """
-    glh = GalacticHistogram.GalacticLatitudeHistogram( bin_width_deg=degrees)
+    glh = GalacticHistogram.LatitudeHistogram( bin_width_deg=degrees)
 
     nEvents = len( bdates)
+    if verbose:
+        print("N: %d Events" % (nEvents))
     for iEvent in range( nEvents):
         glh.add_measurement( blats[iEvent], 1.)
 
@@ -352,14 +356,16 @@ def plotGalactic( bdates, bfiles, bmjds, bteles, bflags, blons, \
     
     centers, allEvents = glh.plot( plotType = GalacticHistogram.EVETYPE, \
                                    date=date, color=color, \
-                                   title=title, label=label, show=show)
+                                   title=title, label=label, show=show, \
+                                   verbose = verbose)
 
     allEvents = np.array( allEvents)
     centers = np.array( centers)
     return centers, allEvents
 # end of plotGalactic
 
-def plotEventHistogram( latitudes, scaleEvents, flags, width=4., title = ""):
+def plotEventHistogram( latitudes, scaleEvents, flags, width=4., title = "",
+                        show = True):
     """
     plot all Events Types on a single plot, versus galactic latitude
     where:
@@ -370,7 +376,8 @@ def plotEventHistogram( latitudes, scaleEvents, flags, width=4., title = ""):
     """
     import matplotlib.pyplot as plt
     import matplotlib.ticker as mticker
-    fig, ax = plt.subplots( figsize=(8,6))
+    if show:
+        fig, ax = plt.subplots( figsize=(8,6))
 
     events = scaleEvents[0]
     ones = scaleEvents[1]
@@ -381,11 +388,12 @@ def plotEventHistogram( latitudes, scaleEvents, flags, width=4., title = ""):
 
     ####
     xaxis = latitudes
-    plt.bar( xaxis, events, label="Events", width=width, color=barcolors[0])
-    plt.bar( xaxis, ones, label="N < 10", width=width, color=barcolors[1])
-    plt.bar( xaxis, tens, label="N > 9", width=width, color=barcolors[2])
-    plt.bar( xaxis, hundreds, label="N > 99", width=width, color=barcolors[3])
-    plt.bar( xaxis, thousands, label="N > 999", width=width,color=barcolors[4])
+    if show:
+        plt.bar( xaxis, events, label="All Events", width=width, color=barcolors[0])
+        plt.bar( xaxis, ones, label="N < 10", width=width, color=barcolors[1])
+        plt.bar( xaxis, tens, label="N > 9", width=width, color=barcolors[2])
+        plt.bar( xaxis, hundreds, label="N > 99", width=width, color=barcolors[3])
+        plt.bar( xaxis, thousands, label="N > 999", width=width,color=barcolors[4])
 
     n = len(xaxis)
     xmin = 999
@@ -439,18 +447,23 @@ def main():
     '''
     import argparse
     import textwrap
-
+    
     epilogText = textwrap.dedent('''Read all matched events in log files and plot histograms of events versus Galactic Latitude and other parameters
 
     Glen Langston 2026 June 2
 
-Example:
+Examples:
     python readEventLog.py -v /media/karl/daily/2026/26May/26May-Events.txt
+    or
+    python ReadGalactic.py -d 4. /media/karl/pi1-data-26May30 /media/karl/pi1-events-26May31
+    or
+    python readEventLog.py --hist ~/daily/2026/26May/26May29/Histogram-26May29-01.log ~/daily/2026/26May/26May-Events.txt
+
     ''')
 
     def readArgParse():
         parser = argparse.ArgumentParser(
-            description="Read set of event summary logs and plots histograms of data versus different parameters.  The main test is versus Galactic Latitude to test whether the events are likely of Galactic Origin.",
+            description="Read set of event summary logs and plots histograms of data versus different parameters.  The main test is versus Galactic Latitude to test whether the events are likely of Galactic Origin. Examples",
             epilog=epilogText,
             formatter_class=argparse.RawDescriptionHelpFormatter
             )
@@ -476,6 +489,12 @@ Example:
                             help="Select type of event Flag to plot.  Options are 1, X, C, M.   Default is all events"
                             )
 
+
+        parser.add_argument('-d', '--degree', default=4., 
+                            type=float,
+                            help="Angle of Galactic Latitude bins (degrees)"
+                            )
+
         parser.add_argument('-v', '--verbose', default=False,
                             action='store_true')
 
@@ -483,7 +502,8 @@ Example:
         return parser.parse_args()
 
     inputs = readArgParse()
-
+    show = True
+    
     # select type of events to plot
     flag = inputs.flag
     if flag == " ":
@@ -500,15 +520,20 @@ Example:
         print("No event log names supplied!")
         exit()
 
+    spectra = GalacticHistogram.LatitudeHistogram( inputs.degree)
     # if correcting counts for time in each latitude range
     if inputs.hist != None:
         fullPath = inputs.hist
         print("Duration Histogram: %s" % (fullPath))
         # read time in each galactic latitude range
         date, dataDir, telIndex, degree, centers, samples = \
-            GalacticHistogram.readHistogram( fullPath)
+            spectra.readHistogram( fullPath, inputs.verbose)
+        if show:
+            spectra.plot(title="Galactic Spectra Histogram",
+                                   date=date, show=show, \
+                                   label="Spectra")
+    centers = spectra.centers
     nCenters = len( centers)
-
     # create a set of arrays for each type
     eventTypes = []
     # for each type of event, " " == all events
@@ -526,31 +551,35 @@ Example:
         ras = []
         decs = []
         
-        # read all log files 
+        # For each day (or Month) of Event Log files
         for iLog in range(nLogs):
             aLog = eventLog[iLog]
+            # read events of this aFlag type
             dates, eventCounts, \
                 bdates, bfiles, bmjds, bteles, bflags, blons, \
-                blats, bras, bdecs = logSummary(aLog, aFlag)
+                blats, bras, bdecs = logSummary(aLog, aFlag) 
             nDay = len( dates)
             if aFlag == " ": 
                 plotHistogram( nDay, dates, eventCounts)
 
-            nType = len(bdates)
-            for iType in range( nType):
-                adates.append( bdates[iType])
-                files.append( bfiles[iType])
-                mjds.append( bmjds[iType])
-                teles.append( bteles[iType])
-                flags.append( bflags[iType])
-                lons.append( blons[iType])
-                lats.append( blats[iType])
-                ras.append( bras[iType])
-                decs.append( bdecs[iType])
+            # get number of events of this type
+            nEvent = len(bdates) 
+            for iEvent in range( nEvent):
+                adates.append( bdates[iEvent])
+                files.append( bfiles[iEvent])
+                mjds.append( bmjds[iEvent])
+                teles.append( bteles[iEvent])
+                flags.append( bflags[iEvent])
+                lons.append( blons[iEvent])
+                lats.append( blats[iEvent])
+                ras.append( bras[iEvent])
+                decs.append( bdecs[iEvent])
         # end for all types of events 
         # now all events of this type are gathered, plot them
         title = "Galactic Latitude Histogram: %s" % (barlabels[iFlag])
         date = "%s - %s" % (dates[0], dates[nDay-1])
+        lons = np.array( lons)
+        lats = np.array( lats)
         
         latitudes, allEvents = plotGalactic( adates, files, \
                                              mjds, teles, bflags, \
@@ -559,16 +588,18 @@ Example:
                                              title=title, \
                                              color=barcolors[iFlag], \
                                              label=barlabels[iFlag],
-                                             show = False)
+                                             show = True, \
+                                             verbose=inputs.verbose)
 
         eventTypes.append( allEvents)
         iFlag = iFlag + 1
         # end all types of events
     nLatitudes = len( latitudes)
+    n = min(nCenters, nLatitudes)
     if (nCenters != nLatitudes):
         print( "Miss-match: spectra and event latitudes: %d != %d" \
                % (nCenters, nLatitudes))
-        exit()
+#        exit()
     maxSamples = max( samples)
 
     scaleEvents = []
@@ -576,8 +607,8 @@ Example:
     # now for each type of flag, scale by time in range of galactic latitude
     for aFlag in flagList:
         # for all latitude bins
-        calEvents = np.zeros( nCenters)
-        for i in range(nCenters):
+        calEvents = np.zeros( n)
+        for i in range(n):
             allEvents = eventTypes[iFlag]
             if samples[i] > 0.:
                 calEvents[i] = maxSamples * allEvents[i] / samples[i]
