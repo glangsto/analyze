@@ -3,6 +3,8 @@
 #optionally plot histogram
 #to test use:  python GalacticLatitudeHistogram.py data
 #HISTORY
+#26Dec05 Gil add debugging, latitude durations now consistent with events
+#26Jul08 Gil argument changes for initialation and reading
 #26May28 Gil add option for event histograms in plot, remove ReadGalactic
 #26May25 Gil annotate the plot with telescope and elevation
 #26May24 Gil initial version
@@ -17,11 +19,28 @@ ASTTYPE = 1
 EVETYPE = 2
 HOTTYPE = 3
 
-class GalacticLatitudeHistogram:
-    def __init__(self, bin_width_deg=5):
-        self.bin_width = bin_width_deg
-        self.edges = np.arange(-90, 90 + bin_width_deg, bin_width_deg)
-        self.counts = np.zeros(len(self.edges) - 1, dtype=float)
+class LatitudeHistogram:
+    def __init__(self, bin_width_deg=4.):
+        self.bin_width = float(bin_width_deg)
+        # need edge values to do histograms
+        self.edges = np.arange(-90., 90., self.bin_width)
+        # output histograms,  centers are x axis, count y
+        # centers are middles of histogram bars
+        self.nEdges = len( self.edges)
+        self.centers = self.edges + (self.bin_width/2.)
+#        self.centers = self.centers[0:(self.nEdges-1)]
+        # counts corresonding to edge ranges
+        # counts can be integers or fractions of a day for spectra
+        self.counts = np.zeros(len(self.edges), dtype=float)
+        # normals are normalized counts
+        self.normals = np.zeros(len(self.edges), dtype=float)
+        # xs, ys are samples of events, not yet sorted into centers and counts
+        self.xs = []
+        self.ys = []
+        self.date = ""
+        self.dataDir = ""
+        self.telIndex = 0
+        self.degree = bin_width_deg
         self.total_time_sec = 0.0
 
     def add_measurement(self, gal_lat_deg, duration_sec):
@@ -41,6 +60,7 @@ class GalacticLatitudeHistogram:
         Returns histogram normalized by total observing time,
         expressed as fraction of a day.
         """
+        # if no data yet, just return zeros
         if self.total_time_sec == 0:
             return np.zeros_like(self.counts)
 
@@ -50,51 +70,153 @@ class GalacticLatitudeHistogram:
     def bin_centers(self):
         return 0.5 * (self.edges[:-1] + self.edges[1:])
 
+    def readHistogram( self, dataDir, verbose=False):
+        """
+        read the histogram of Observation Durations verse galactic Latitudes
+        instead of counting events, the previous histogram is read.  The file
+        has this type of format.
+#DATE     = 26May29 
+#TELINDEX = 1 
+#DATADIR  = /media/karl/pi1-data-26May29 
+#BINWIDTH =      4.0 / Degrees 
+#Center   Duration 
+# (deg)     (min)  
+   -88.0     0.00 
+   -84.0     0.00 
+   -80.0     0.00 
+   -76.0     0.00 
+   -72.0     0.00 
+        """
+        # open and read all lines
+        f = open( dataDir, 'r')
+        # read
+        lines = f.readlines()
+        f.close()
+        xs = []
+        ys = []
+        telIndex = 0
+        date = ""
+        datadir = ""
+        degrees = 4.
+        
+        # for all lines in file
+        for oneline in lines:
+            # remove extra spaces
+            aline = " ".join(oneline.split())
+            aChar = aline[0]
+            lineparts = aline.split(" ")
+            nparts = len(lineparts)
+            #ignore blank, partial lines
+            if nparts < 1:
+                continue
+            #print(lineparts)
+            if lineparts[0] == "#DATE":
+                date = lineparts[2]
+            elif lineparts[0] == "#TELINDEX":
+                telIndex = int(lineparts[2])
+            elif lineparts[0] == "#DATADIR":
+                dataDir = lineparts[2]
+            elif lineparts[0] == "#BINWIDTH":
+                degree = float( lineparts[2])
+            elif aChar == "#":
+                continue
+            if nparts == 2:
+                xs.append( float(lineparts[0]))
+                ys.append( float(lineparts[1]))
+        # end for all lines
+
+        # now convert to arrays and transfer 
+        self.xs = np.array( xs)
+        self.ys = np.array( ys)
+        # because the histogram was previously computed these are also
+        # the centers and values
+        self.centers = self.xs
+        # counts are in seconds
+        self.counts  = self.ys * 60. # convert minutes to seconds
+        self.normals = self.ys / 1440.  # normalized fractions of a day
+        self.date = date
+        self.dataDir = dataDir
+        self.degree = degree
+        self.total_time_sec = np.sum( self.ys) * 86400.
+        if verbose:
+            n = len(self.centers)
+            print("N: %2d Latitudes (%.1f to %.1f)" % \
+                  (n, self.centers[0], self.centers[n-1]))
+            nMax = np.argmax( self.normals)
+            print("   %2d Max Obs. Time %.1f at %.1f deg" % \
+                  (nMax, self.normals[nMax], self.centers[nMax]))
+
+        return date, dataDir, telIndex, degree, self.xs, self.ys
+    # end of readHistogram()
+
     def plot(self, title="Galactic Latitude Histogram", date="", show=True, \
-             plotType=ASTTYPE, color="", label=""):
+             plotType=ASTTYPE, color="", label="", verbose=False):
         """
         plot() allows shows galactic distribution and
         diagnosis of issues with observations
         """
-        centers = self.bin_centers()
         # convert fraction of day to minutes
         if plotType == ASTTYPE: 
-            norm_hist = self.normalized() * 1440.
+            self.normals = self.normalized() * 1440.
         else:
-            norm_hist = self.counts
+            self.normals = self.counts
             
         plt.figure(figsize=(8, 6))
         if color == "":
             color = "dodgerblue"
-            #  print("In Galactic Histogram: %s" % (label))
+        nCenter = len( self.centers)
+        nValue = len( self.normals)
+        if verbose: 
+            print("In Galactic Histogram: %s" % (label))
+            print("N: %3d latitudes (%.1f to %.1f)" % \
+                  (nCenter, self.centers[0], self.centers[nCenter-1]))
+            print("N: %3d Values    (%.1f to %.1f)" % \
+                  (nValue, self.normals[0], self.normals[nValue-1]))
+            nMax = np.argmax( self.normals)
+            print("For type %s: Max is %.1f at Latitude %.1f deg" % \
+                  (plotType, self.normals[nMax], self.centers[nMax]))
+            
+        if nCenter != nValue:
+            n = min(nCenter,nValue)
+            self.centers = self.centers[0:n-1]
+            self.normals = self.normals[0:n-1]
         if label == "":
-            plt.bar(centers, norm_hist, width=self.bin_width, \
+            plt.bar(self.centers, self.normals, width=self.bin_width, \
                 align="center", edgecolor="black", color=color)
         else:
-            plt.bar(centers, norm_hist, width=self.bin_width, \
-                    align="center", edgecolor="black", color=color, \
-                    label=label)
+            plt.bar(self.centers, self.normals, width=self.bin_width, \
+                align="center", edgecolor="black", color=color, \
+                label=label)
         plt.xlabel("Galactic Latitude (deg)", fontsize=18)
         if plotType == EVETYPE:
             plt.ylabel("Event Signal/Noise Ratio",fontsize=18)
         else:
             plt.ylabel("Observing Time (Minutes)",fontsize=18)
-        # special galactic latitude range for northern observations
-        #        plt.xlim(-75., 90.)
+    # special galactic latitude range for northern observations
+    #        plt.xlim(-75., 90.)
         plt.xticks(fontsize=14)
         plt.yticks(fontsize=14)
-        histmax = max( norm_hist)
+        histmax = max( self.normals)
         plt.text( -85., histmax*.95, date, fontsize=18)
         plt.title(title, fontsize=20)
         # annoate plot with date
         plt.grid(True, linestyle="--", alpha=0.5)
         plt.legend()
-
+        
         # print("Check of Scaling: %7.1f" % (norm_hist.sum()))
         if show:
             plt.show()
-    # end of plot
-        return centers, norm_hist
+            # end of plot
+        return self.centers, self.normals
+
+def plot(title="Galactic Latitude Histogram", date="", show=True, \
+         plotType=ASTTYPE, color="", label=""):
+    """
+    callable function to plot read values
+    """
+    centers, norm_hist = plot(self, title=title, date=date, show=show, \
+         plotType=plotType, color=color, label=label)
+    return centers, norm_hist
 
 def createLogName( logDirectory, date, telIndex):
     # assume date string has format 26May28
@@ -129,50 +251,3 @@ def writeHistogram( logDirectory, date, dataDir, telIndex, degree, \
 # end of writeHistogram()
     return
 
-def readHistogram( dataDir):
-    """
-    read the histogram of Observation Durations verse galactic Latitudes
-    """
-    # open and read all lines
-    f = open( dataDir, 'r')
-    # read
-    lines = f.readlines()
-    f.close()
-    centers = []
-    samples = []
-    telIndex = 0
-    date = ""
-    datadir = ""
-    degrees = 4.
-    # for all lines in file
-    for oneline in lines:
-        # remove extra spaces
-        aline = " ".join(oneline.split())
-        aChar = aline[0]
-        lineparts = aline.split(" ")
-        nparts = len(lineparts)
-        #ignore blank, partial lines
-        if nparts < 1:
-            continue
-        #print(lineparts)
-        if lineparts[0] == "#DATE":
-            date = lineparts[2]
-        elif lineparts[0] == "#TELINDEX":
-            telIndex = int(lineparts[2])
-        elif lineparts[0] == "#DATADIR":
-            dataDir = lineparts[2]
-        elif lineparts[0] == "#BINWIDTH":
-            degree = float( lineparts[2])
-        elif aChar == "#":
-            continue
-        if nparts == 2:
-            centers.append( float(lineparts[0]))
-            samples.append( float(lineparts[1]))
-    # end for all lines
-    # now convert to arrays
-    centers = np.array(centers)
-    samples = np.array( samples)
-    #   print("centers  : %s" % (type(centers)))
-    #   print("samples  : %s" % (type(samples)))
-    return date, dataDir, telIndex, degree, centers, samples
-# end of readHistogram()
