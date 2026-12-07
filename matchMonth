@@ -1,5 +1,6 @@
 #/bin/sh
 # match one month's events from all available telescopes
+# 26May22 GIL use HTMLDAILY for matching
 # 25Sep06 GIL update to input other dates.
 #
 # example input is:
@@ -23,13 +24,15 @@ cd /media/karl
 echo Sorting directory: /media/karl
 echo Sorting date     : $dateToSort
 
+# pad month days < 10 with zero in name
 export zero=0
 for i in $(seq 1 31); do
   export dayToSort=$dateToSort$i
+  # pad month days < 10 with zero in name
   if [ $i -lt 10 ] ; then
      export dayToSort=$dateToSort$zero$i
   fi
   echo $i $dayToSort
-  $analyze/MATCHDAILY $dayToSort
+  $analyze/HTMLDAILY $dayToSort
 done
 
