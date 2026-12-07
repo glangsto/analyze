@@ -2,6 +2,7 @@
 #import matplotlib.pyplot as plt
 #plot the raw data from the observation
 #HISTORY
+#26Nov09 GIL increase font size for labels
 #25Dec13 GIL fix selecting telescope number from different types of file names
 #25Dec12 GIL add date to plot title
 #25Dec11 GIL write plots to a specified directory, optionally
@@ -295,10 +296,11 @@ for iii in range(namearg, min(nargs,25)):
     plt.plot(xv, yv+y0, colors[nplot-1], linestyle=linestyles[nplot-1],label=label)
     y0 = y0 + yoffset
 
-plt.title(mytitle)
-plt.xlabel('Time Offset From Event (micro-seconds)')
-plt.ylabel('Intensity (Counts)')
-plt.legend(loc='upper right')
+plt.title(mytitle, fontsize=20)
+plt.tick_params(axis='both',labelsize=14)
+plt.xlabel('Time Offset From Event (micro-seconds)',fontsize=18)
+plt.ylabel('Intensity (Counts)',fontsize=18)
+plt.legend(loc='upper right', fontsize=14)
 #plt.legend()
 plt.xlim(xallmin,xallmax)
 xticks = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23]

@@ -1,6 +1,7 @@
 #Python Script to plot raw NSF record data.
 #plot the raw data from the observation
 #HISTORY
+#26Jul07 GIL re-order colors and dashes for better identification
 #24Nov02 GIL accomodate tick font size change arguments
 #23Mar04 GIL fix matplot lib changes/deprications.   Short label if el < 0
 #22May20 GIL if file not recognized skip
@@ -180,10 +181,14 @@ if plotFrequency:
 else:
     print( "Ploting Intensity versus Velocity")
 
-linestyles = ['-','-','--','-.','-','--','-.','-','--','-.','-','--','-.','-','--','-.','-','--','-','-','--','-.','-','--','-.','-','--','-.','-','--','-.','-','--','-.','-','--','-.']
-colors = ['g', 'b', 'r', 'b','r','g','b','r','g','b','r','g','b','r','g','b','r','g','b','r','g','b','r','g','b','r','g','b','r','g','b','r','g','b','r','g','b','r','g']
-colors =  ['b','r','g', 'b','r','g','b','r','g','c','m','y','c','m','y','c','m','y','b','r','g','b','r','g','b','r','g','b','r','g','b','r','g','b','r','g']
-#colors = ['g', 'b', 'r', '-b','-r','-g','-b','-r','-g','-b','-r','-g','-b','-r','-g','-b','-r','-g','-b','-r','-g','-b','-r','-g','-b','-r','-g','-b','-r','-g','-b','-r','-g','-b','-r','-g','-b','-r','-g']
+linestyles = ['-','-','-','--','--','--','-.','-.','-.','-','-','-','-.','-','--','-.','-','--',\
+              '-.','-','--','-','-','--','-.','-','--','-.','-','--','-.','-','--',\
+              '-.','-','--','-','-','--','-.','-','--','-.','-','--','-.','-','--',\
+              '-.','-','--','-','-','--','-.','-','--','-.','-','--','-.','-','--','-.','-','--','-.','-','--','-.']
+colors =  ['b','r','g','b','r','g','b','r','g','c','m','y','c','m','y','c','m',\
+           'y','b','r','g','b','r','g','b','r','g','b','r','g','b','r','g','b',\
+           'y','b','r','g','b','r','g','b','r','g','b','r','g','b','r','g','b',\
+           'y','b','r','g','b','r','g','b','r','g','b','r','g','b','r','g','b','r','g']
 
 scalefactor = 1.0
 xallmax = -9.e9
@@ -202,6 +207,43 @@ rs = radioastronomy.Spectrum()
 c = 299792.458  # (Speed of light  km/sec)
 nplot = 0
 
+# determine wheather several pis are plotted together
+firstpi = ""
+firstel = 0.
+firstaz = 0.
+lastpi = ""
+lastel = 0.
+lastaz = 0.
+
+# read through file names.  
+for iii in range(namearg, min(nargs,30)):
+    filename = sys.argv[iii]
+    piname = ""
+    datename = ""
+    piparts = filename.split('-data-')
+    if len(piparts) > 0:
+        piname = piparts[0]
+        if firstpi == "":
+            firstpi = piname
+        lastpi = piname
+    rs.read_spec_ast( filename)
+    if firstaz == 0.:
+        firstaz = rs.telaz
+        firstel = rs.telel
+    lastaz = rs.telaz
+    lastel = rs.telel
+
+if firstaz != lastaz or firstel != lastel:
+    azelLabel = True
+else:
+    azelLabel = False
+    
+# if first pi!= last pi name, then must label by pi name
+if firstpi != lastpi:
+    piLabel = True
+else:
+    piLabel = False
+    
 # plot no more than N spectra
 for iii in range(namearg, min(nargs,30)):
 
@@ -226,16 +268,32 @@ for iii in range(namearg, min(nargs,30)):
     time  = time.replace('_',':')
     parts  = time.split('.')
     time = parts[0]
-
+        
     if rs.nChan < 1:
         print("Skipping file: %s" % (filename))
         continue
+    # find the pi name for multiple pi plotting
+    piname = ""
+    datename = ""
+    piparts = filename.split('-data-')
+    if len(piparts) > 0:
+        piname = piparts[0]
     gallon = rs.gallon
     gallat = rs.gallat
-    if rs.telel > 0:
-        label = '%s, AZ,EL: %5s,%5s, Lon,Lat=%5.1f,%5.1f' % ( time,rs.telaz,rs.telel,gallon,gallat)
+    if piLabel:
+        label = "%4s " % piname
     else:
-        label = '%s, AZ,EL: %5s,%5s' % ( time,rs.telaz,rs.telel)
+        label = ""
+
+    label = "%s%s" % (label, time)
+    if azelLabel:
+        azelStr = " AZ,EL: %5.1f,%5.1f" % \
+                         (float(rs.telaz),float(rs.telel))
+        label = "%s%s" % (label,azelStr)
+
+    if rs.telel > 0:
+        latlonStr = ", Lon,Lat=%5.1f,%5.1f" % (gallon,gallat)
+        label = "%s%s" % (label,latlonStr)
     xv = rs.xdata  * 1.E-6 # convert to MHz
     nData = len( xv)
     n6 = int(nData/6)
@@ -310,9 +368,6 @@ for iii in range(namearg, min(nargs,30)):
         ax1.tick_params(axis='both', which='major', labelsize=14)
         ax1.tick_params(axis='both', which='minor', labelsize=12)
             
-    nplot = nplot + 1
-    if nplot > maxPlot:
-        break
     note = rs.site
     yallmin = min(ymin,yallmin)
     yallmax = max(ymax,yallmax)
@@ -321,11 +376,17 @@ for iii in range(namearg, min(nargs,30)):
     plt.ylim(0.9*yallmin,1.25*yallmax)
 
     if plotFrequency:
-        plt.plot(xv[xa:xb], yv[xa:xb], colors[nplot], linestyle=linestyles[iii-1],label=label, lw=2)
+        plt.plot(xv[xa:xb], yv[xa:xb], colors[nplot], \
+                 linestyle=linestyles[nplot],label=label, lw=2)
     else:
-        plt.plot(xv[xa:xb], yv[xa:xb], colors[nplot], linestyle=linestyles[iii-1],label=label, lw=2)
+        plt.plot(xv[xa:xb], yv[xa:xb], colors[nplot], \
+                 linestyle=linestyles[nplot],label=label, lw=2)
 
+    nplot = nplot + 1
+    if nplot > maxPlot:
+        break
 # end for all names loop
+
 if (maxPlot < 1) or (nplot < 1):
     print("No Plots, exiting")
     exit()
@@ -334,7 +395,11 @@ if myTitle == "":
     myTitle = note
 
 plt.title(myTitle, fontsize=16)
-plt.xlabel('Frequency (MHz)',fontsize=16)
+if azelLabel: 
+    plt.xlabel('Frequency (MHz)',fontsize=16)
+else:
+    azelStr = "Az,El: %.1f,%.1f" % (firstaz,firstel)
+    plt.xlabel('Frequency (MHz, %s)' % azelStr,fontsize=16)
 ylabel = 'Intensity (%s)' % rs.bunit
 plt.ylabel(ylabel, fontsize=16)
 plt.legend(loc='upper right')

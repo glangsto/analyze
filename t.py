@@ -6,6 +6,7 @@ Glen Langston National Scioence Foundation
 #Python Script to plot calibrated  NSF spectral integration data.
 #plot the raw data from the observation
 #HISTORY
+#25JAN21 GIL update RFI List for Pi 11 problem
 #25APR28 GIL update for labels without elevation change
 #24OCT22 GIL fix font size for labels
 #23SEP27 GIL recalculate channel ranges for baseline subtraction for each ave.
@@ -80,7 +81,10 @@ avetimesec = 3600.
 #linelist = [1400.00, 1418.21, 1420.0, 1422.0]  # RFI lines in MHz
 linelist = [1400.00, 1419.92, 1420.0, 1421.24, 1421.39, 1421.54]  # RFI lines in MHz
 linelist = [1400.00, 1419.49, 1419.63, 1419.93, 1420.0, 1420.37, 1420.66, 1420.95, 1421.1, 1421.25, 1421.39, 1421.54]  # RFI lines in MHz
-linewidth = [5, 8, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8]
+# Pi11 July 10+11 2025 problems
+linelist = [1420.1778, 1420.9131, 1423.6484]
+#linewidth = [3, 3, 3, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8]
+linewidth = [7, 7, 7]
 nlist = len (linelist)
 nwidth = len(linewidth)
 # min and maximum default velocities
@@ -1017,7 +1021,9 @@ else:
         plt.xlabel('Velocity (km/sec)', fontsize=16)
 
 plt.ylabel('Intensity (Kelvins)', fontsize=16)
-plt.legend(loc='upper right')
+#plt.legend(loc='upper right')
+#plt.legend()
+plt.legend(loc='upper left')
 # if writing files
 if doPlotFile:
     if fileTag == "":
