@@ -2,6 +2,7 @@
 #The list of header items to fix is given in help.
 #These include El (elevation) and Az (azimuth)
 #HISTORY
+#26Jan06 GIL print file name every so often
 #25OCT08 GIL remove plotting, hoping to speed up 
 #25OCT02 GIL check if file exists before processing
 #23APR25 GIL if fixing center frequency also update xdata
@@ -352,5 +353,7 @@ for iii in range(nfiles):
 #    print "Output file name: ", outname
     rs.write_ascii_file( dirname, outname)
     nFix = nFix + 1
+    if nFix % 200 == 0:
+        print("Fixed %5d Files: latest is %s" % (nFix, outname))
 
 print("Fixed %d Files" % (nFix))
