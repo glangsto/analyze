@@ -36,6 +36,7 @@ def fix_whitespace(fname):
         if len(line) != len(new_line):
             lines[k] = new_line
             fixed += 1
+    fo.close()
     with open(fname, "wb") as fo:
 ##        for aline in lines:
 #            alinebytes = str.encode(aline)
@@ -48,7 +49,7 @@ def fix_whitespace(fname):
               % (fixed, slines))
     if contents != original_contents:
         print("Fixed line endings to Unix (\\n)")
-
+    fo.close()
 
 if __name__ == "__main__":
     main()
