@@ -57,7 +57,7 @@ count = 0
 
 for date in dates:
 
-    for ipi in range (1,13):
+    for ipi in range (1,15):
         for atype in dirtypes:
             
             dir = "pi%0d-%s-%s" % (ipi, atype, date)
