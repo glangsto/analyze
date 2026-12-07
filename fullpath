@@ -1,0 +1,12 @@
+#!/bin/bash
+#Run a python script to generate a full path to a new directory
+#HISTORY
+#26May18 GIL initial version
+
+# if python is in the Research/analyze directory, execute that
+if [ -e ~/Research/analyze/fullpath.py ]
+then
+    python ~/Research/analyze/fullpath.py "$@"
+else
+    echo "fullpath.py not found"
+fi  # end else not in current directory
