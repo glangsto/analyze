@@ -1,6 +1,7 @@
 #!/bin/bash
 # Daily look for yesterday's matchs
 # HISTORY
+# 26MAY18 GIL create all new event summaries locally, then copy
 # 24OCT15 GIL use explicit directories to make cronjobs work
 # 24SEP01 GIL Initial veersion
 cd /media/karl
@@ -19,14 +20,14 @@ fi
 
 export mylog=/home/karl/HornEvents.log
 #export matchkeys="-v -Q -ND 144 -N 3 -L "$mylog" -G -OF 0.5 -W /home/karl/match -C "$dateToSort
-export matchkeys="-v -Q -ND 144 -N 3 -L "$mylog" -G -OF 0.25 -Y -.333 -O /home/karl/match -C "$dateToSort
-export matchkeys="-v -Q -ND 144 -N 3 -L "$mylog" -G -OF 0.25 -Y -.333 -O /media/karl/match -C "$dateToSort
+#export matchkeys="-v -Q -ND 144 -N 3 -L "$mylog" -G -OF 0.25 -Y -.333 -O /home/karl/gdrive/match -C "$dateToSort
+export matchkeys="-v -Q -ND 144 -N 3 -L "$mylog" -G -OF 0.25 -Y -.333 -O /home/karl/daily -C "$dateToSort
 
 echo "Matching events from date: " $dateToSort
 echo "Using these Match params : " $matchkeys
 
 # find the matchevent program
-if [ -e ltmlevents.py ]
+if [ -e htmlevents.py ]
 then
     python htmlevents.py $matchkeys 
 else
@@ -40,3 +41,22 @@ else
 	fi
     fi     
 fi
+
+# match completed, now find new directory and move
+cd /home/karl/daily
+
+#find the newly created directory
+#exclude event logs with .txt extension
+export newdir=`ls -td1 */*/* | grep -v txt |  head -1`
+
+echo "New directory created with matches: " $newdir
+
+export fulldir=/home/karl/gdrive/match/$newdir
+echo "cp -rp " $newdir $fulldir
+
+#create all the parent directoris in the destination location
+fullpath $fulldir
+# copy new HTML files to dropbox.   Now copy should work
+cp -rp  $newdir $fulldir
+
+
