@@ -1,5 +1,7 @@
 #Python find matchs in data directories and write html
 #HISTORY
+#26Jan06 GIL rotate event label text > 21 hours
+#26Jan04 GIL add doQuiet Option, adjust marker positions
 #25Dec15 GIL restore transit
 #25Dec13 GIL separate out plotHistogram to s separate file
 #19APR10 GIL initial version based on FFT
@@ -27,7 +29,7 @@ import matplotlib.ticker as mticker
 def plotHistogram( directoryDate, calendar, nDir, rs_in, nDay, mjdRef, \
                    transitObject, raTransit, decTransit, \
                    EventDirs, nall, matchtimes, matchcount, \
-                   matchgallon, matchgallat, flags, nUnique):
+                   matchgallon, matchgallat, flags, nUnique, doQuiet = True):
     """
     plot several histograms of the event count versus time of day
     where:
@@ -87,7 +89,7 @@ def plotHistogram( directoryDate, calendar, nDir, rs_in, nDay, mjdRef, \
     yoffsets[nDir-1] = 0
 
     barcolors = ["gold", "wheat", "greenyellow", "mistyrose", \
-                 "wheat", "lightgrey", "mintcream"]
+                 "wheat", "lightgrey", "mintcream", "pink","cyan"]
     # now for all directorys with events
     for iDir in range( nDir):
         # adir - last part of file name before event. ie pi1-events-25Dec15
@@ -283,10 +285,14 @@ def plotHistogram( directoryDate, calendar, nDir, rs_in, nDay, mjdRef, \
         # now compute x position for this MJD
         # MJD midnight = UTC midnight.
         # For EST, the time is actually 5 hours before midnight
-        x4 = x4 + (epsilon*((iii%7)-3))
+#        x4 = x4 + 1.5 + (epsilon*((iii%7)-3))
         icolor = iplot % 6
         plt.axvline( x4, color=verticalcolors[icolor], linestyle='dashed')
+        x4 = x4 -.25 + (epsilon*((iii%7)-3))
         # if a single match
+        textangle = 0.
+        if x4 > 21.:
+            textangle=80.
         if flags[iii] == " ":
             alabel = "o %.1f,%.1f" % ( matchgallon[iii], matchgallat[iii])
         elif  flags[iii] == "X" or flags[iii] == "C" or flags[iii] == "M":
@@ -295,13 +301,14 @@ def plotHistogram( directoryDate, calendar, nDir, rs_in, nDay, mjdRef, \
             alabel = "%sx %.1f,%.1f" % (flags[iii], matchgallon[iii], matchgallat[iii])
 
         if flags[iii] == "M":
-            ax.annotate(alabel, xy=( x4, y0), xytext=(x4 , y0), fontsize=12, color='red')
+            ax.annotate(alabel, xy=( x4, y0), xytext=(x4 , y0), fontsize=10, color='red',rotation=textangle)
         elif flags[iii] == "C":
-            ax.annotate(alabel, xy=( x4, y0), xytext=(x4 , y0), fontsize=11, color='green')
+            ax.annotate(alabel, xy=( x4, y0), xytext=(x4 , y0), fontsize=10, color='green', rotation=textangle)
         elif flags[iii] == "X":
-            ax.annotate(alabel, xy=( x4, y0), xytext=(x4 , y0), fontsize=10, color='blue')
+            ax.annotate(alabel, xy=( x4, y0), xytext=(x4 , y0), fontsize=10, color='blue', rotation=textangle)
+#            print("Skipping annotation: %s" % (alabel))
         else:
-            ax.annotate(alabel, xy=( x4, y0), xytext=(x4 , y0), fontsize=9, color='black')
+            ax.annotate(alabel, xy=( x4, y0), xytext=(x4 , y0), fontsize=10, color='black', rotation=textangle)
         y0 = y0 + yoffset
         iplot = iplot + 1
         # keep from going off the plot
@@ -352,10 +359,10 @@ def plotHistogram( directoryDate, calendar, nDir, rs_in, nDay, mjdRef, \
         plotfile = '%s/match-%s.svg' % (directoryDate, calendar)
     else:
         plotfile = 'match-%s.svg' % (calendar)
-    fig = plt.gcf()
+#    fig = plt.gcf()
     fig.savefig(plotfile, bbox_inches='tight')
-#    if not doQuiet:
-#        plt.show()
+    if not doQuiet:
+        plt.show()
     # return name of summary directory
     return 
 # end of plotHistogram
