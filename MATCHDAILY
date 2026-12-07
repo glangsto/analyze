@@ -18,24 +18,25 @@ else
 fi
 
 export mylog=/home/karl/HornEvents.log
-#export matchkeys="-v -Q -ND 144 -N 3 -L "$mylog" -G -OF 0.5 -W /home/karl/match -C "$dateToSort
-export matchkeys="-v -Q -ND 144 -N 3 -L "$mylog" -G -OF 0.25 -W /home/karl/match -C "$dateToSort
+#export matchkeys="-v -Q -ND 144 -N 3 -L "$mylog" -G -OF 0.5 -O /home/karl/match -C "$dateToSort
+# export matchkeys="-v -Q -ND 144 -N 3 -L "$mylog" -G -OF 0.25 -O /home/karl/match -C "$dateToSort
+export matchkeys="-v -Q -ND 144 -N 3 -L "$mylog" -G -OF 0.25 -Y -.333 -O /home/karl/gdrive/match -C "$dateToSort
 
 echo "Matching events from date: " $dateToSort
 echo "Using these Match params : " $matchkeys
 
 # find the matchevent program
-if [ -e matchevents.py ]
+if [ -e htmlevents.py ]
 then
-    python matchevents.py $matchkeys 
+    python htmlevents.py $matchkeys 
 else
-    if [ -e ~/Research/analyze/matchevents.py ]
+    if [ -e ~/Research/analyze/htmlevents.py ]
     then
-       python ~/Research/analyze/matchevents.py $matchkeys
+       python ~/Research/analyze/htmlevents.py $matchkeys
     else 
-	if [ -e ~/bin/matchevents.py ]
+	if [ -e ~/bin/htmlevents.py ]
 	then
-	    python ~/bin/matchevents.py $matchkeys
+	    python ~/bin/htmlevents.py $matchkeys
 	fi
     fi     
 fi
