@@ -3,6 +3,8 @@
 #optionally plot histogram
 #to test use:  python ReadGalactic.py data
 #HISTORY
+#26Dec08 Gil put coordinate in the log header
+#26Dec06 Gil add option to record Super Galactic Latitudes
 #26May28 Gil record peak intensity for duration of events
 #26May27 Gil finish adding argparse, compare and write histograms
 #26May26 Gil add date annotate the plot with telescope and elevation
@@ -14,6 +16,8 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import argparse
 import astropy
+import astropy.units as u
+from astropy.coordinates import SkyCoord
 
 # locally defined class and functions
 import GalacticHistogram
@@ -40,20 +44,25 @@ def getDirNameParts( dirname):
     return date, telIndex
 
 #Read directory of observations and compute histogram of spectra/events
-def ReadGalactic( dirname, degrees=4., show=True):
+def ReadGalactic( dirname, degrees=4., show=True, coordType = "Galactic"):
 #Optionally run a diagnotic test
     """
     Main executable testing histogram
     """
-    
+    dirname = dirname.strip()
+    nDir = len(dirname)
+    if nDir < 1:
+        return "", 0, [0.], [0.0]
+        
     date, telIndex = getDirNameParts( dirname)
         
     # creast a list of files in the input directory
     from os import listdir
     from os.path import isfile, join
+    
     files1 = [f for f in listdir(dirname) if isfile(join(dirname, f))]
     
-    print("Degree width of histogram bins: %0.1f " % (degrees))
+    print("Degree width of %s histogram bins: %0.1f " % (coordType, degrees))
 
     print("%5d Files in Directory: %s" % (len(files1), dirname))
 
@@ -95,7 +104,8 @@ def ReadGalactic( dirname, degrees=4., show=True):
         nFile = nFile + 1
 
     # start a new histogram for this directory
-    glh = GalacticHistogram.GalacticLatitudeHistogram( bin_width_deg=degrees)
+    glh = GalacticHistogram.LatitudeHistogram( bin_width_deg=degrees,
+                                                       coordType = coordType)
     # either count spectral observations or now get event signficances
     iii = 0
     total = 0.    # time observing spectra
@@ -106,9 +116,15 @@ def ReadGalactic( dirname, degrees=4., show=True):
         fullname = join(dirname, filename)
         rs.read_spec_ast( fullname, headerOnly=True)
         rs.azel2radec()    # compute ra,dec from az,el
+        if coordType == "Super":
+            ra = rs.ra
+            dec = rs.dec
+            supers = SkyCoord(ra * u.deg, dec * u.deg, frame='icrs').supergalactic
+            rs.gallat = supers.sgb.deg
+            rs.gallon = supers.sgl.deg
         if 50 * int(iii/50) == iii:
-            print("File %5d: az,el = %5.1f,%6.1f => galactic %5.1f,%6.1f" % \
-                  (iii, rs.telaz, rs.telel, rs.gallon, rs.gallat))
+            print("File %5d: az,el = %5.1f,%6.1f => %s %5.1f,%6.1f" % \
+                  (iii, rs.telaz, rs.telel, coordType, rs.gallon, rs.gallat))
         tint = rs.durationSec
         lat = rs.gallat
         if types[iii] == GalacticHistogram.ASTTYPE:
@@ -151,22 +167,27 @@ def ReadGalactic( dirname, degrees=4., show=True):
 
     # must assume all inputs are of the same type
     plotType = types[0]
+    xlabel = ""
     if plotType == GalacticHistogram.ASTTYPE:
-        title = "Tel %2d: Galactic Latitude Histogram" % telIndex
+        title = "%s Latitude Histogram: Tel %2d" % (coordType, telIndex)
     elif plotType == GalacticHistogram.EVETYPE:
-        title = "Tel %2d: Galactic Event Histogram" % telIndex
+        title = "%s Event Histogram: Tel %2d" % telIndex
     else:
         title = ""
+    label = ""
     if maxaz == minaz:
-        title = title + (" Az: %.1f" % maxaz)
+        label = label + (" Az: %.1f" % maxaz)
     else:
-        title = title + (" Az: %.1f to %.1f" % (minaz, maxaz))
+        label = label + (" Az: %.1f to %.1f" % (minaz, maxaz))
     if maxel == minel:
-        title = title + (" El: %.1f" % maxel)
+        label = label + (" El: %.1f" % maxel)
     else:
-        title = title + (" El: %.1f to %.1f" % (minel, maxel))
+        label = label + (" El: %.1f to %.1f" % (minel, maxel))
     # now plot histogram
-    centers, norm_hist = glh.plot( date=date, title=title, plotType=plotType)
+    xlabel = "%s Latitude (deg)" % coordType
+    centers, norm_hist = glh.plotCounts( date=date, title=title,
+                                         label=label, coordType=coordType,
+                                         plotType=plotType, xlabel=xlabel)
 
     print(title)
     print("Fraction of time Observing %.1f %s" % \
@@ -193,7 +214,15 @@ def eventsCalibrated( centers, width, spectraHistogram, events):
     nx = len(centers)
     ys = np.zeros(nx)
     ymax = max( spectraHistogram)
-    for iii in range (nx):
+    nEvent = len( events)
+    if nEvent != nx:
+        print("In eventsCalibrated, ncenters %d != nevents %d" % \
+              (nx, nEvent))
+        n = min(nEvent, nx)
+    else:
+        n = nx
+    # for all common counts, calibrate
+    for iii in range (n):
         if spectraHistogram[iii] > 0.:
             ys[iii] = ymax*events[iii]/spectraHistogram[iii]
     plt.bar(centers, ys, width=width, \
@@ -237,6 +266,11 @@ Example:
             help="Output directory root for histograms"
         )        
 
+        parser.add_argument('-c', '--coord', 
+                            type=str,
+                            default="Galactic",
+                            help="Plot event counts versus Galactic (Galactic) Latitude, Super Galactic Latitude (Super) or Declination")
+
         # Optional distance to source, for calculation of molecule mass
         parser.add_argument(
             "-d", "--degrees",
@@ -272,44 +306,48 @@ Example:
 
     # define
     logDirectory = args.log
-    
+
+    print("Computing %s durations for Histogram" % (args.coord))
     # first read spectra to normalize event counts vs Galactic Latitude
     if args.SpectralDir != None:
-        spectra = str( args.SpectralDir)
+        spectraDir = str( args.SpectralDir)
         # from spectra data name deduce date and telescope index
-        date, telIndex = getDirNameParts( spectra)
+        date, telIndex = getDirNameParts( spectraDir)
         # create full path to possibly existing histogram log file
         fullPath = GalacticHistogram.createLogName( logDirectory, date, telIndex)
+
         filePath = Path(fullPath)
         if filePath.exists():
+            spectra = GalacticHistogram.LatitudeHistogram( )
             print("Reading Previous Spectra Histogram")
             date, dataDir, telIndex, degree, centers, samples = \
-                GalacticHistogram.readHistogram( fullPath)
+                spectra.readHistogram( fullPath)
         else:
             date, telIndex, centers, samples = \
-                ReadGalactic(spectra, degrees=degrees)
+                ReadGalactic(spectraDir, degrees=degrees, \
+                             coordType=args.coord)
 
             # if data read OK, then write histogram
             if len(date) < 2:
                 print("Date not found in name, not logging: %s " % (date))
             else:
                 GalacticHistogram.writeHistogram( logDirectory, \
-                                                  date, spectra, \
+                                                  date, spectraDir, \
                                                   telIndex, degrees, \
-                                                  centers, samples)
-
+                                                  centers, samples, \
+                                                  coordType=args.coord)
+        # end of spectra dir provided
     nEvent = 0
     if args.EventDirs != None:
         eventDirs = args.EventDirs
         for anEventDir in eventDirs:
             eventDate, eventIndex, eventCenters, events = \
-                ReadGalactic(anEventDir, degrees=degrees)
+                ReadGalactic(anEventDir, degrees=degrees, \
+                             coordType = args.coord)
             if nEvent == 0:
                 eventSums = events
             else:
                 eventSums = eventSums + events
             nEvent = nEvent + 1
 
-    # now plot sum calibrated for duration in different galactic latitudes
-    eventsCalibrated( centers, degrees, samples, eventSums)
 

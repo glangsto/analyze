@@ -1,8 +1,9 @@
 #/bin/python
 #Calculate histogram of galactic latitude ranges, weighted by the time in range
-#optionally plot histogram
-#to test use:  python GalacticLatitudeHistogram.py data
+#uoptionally plot histogram
+#to test use:  python GalacticHistogram.py data
 #HISTORY
+#26Dec08 Gil add coordType to log name
 #26Dec05 Gil add debugging, latitude durations now consistent with events
 #26Jul08 Gil argument changes for initialation and reading
 #26May28 Gil add option for event histograms in plot, remove ReadGalactic
@@ -20,7 +21,7 @@ EVETYPE = 2
 HOTTYPE = 3
 
 class LatitudeHistogram:
-    def __init__(self, bin_width_deg=4.):
+    def __init__(self, bin_width_deg=4., coordType = "Galactic"):
         self.bin_width = float(bin_width_deg)
         # need edge values to do histograms
         self.edges = np.arange(-90., 90., self.bin_width)
@@ -39,6 +40,7 @@ class LatitudeHistogram:
         self.ys = []
         self.date = ""
         self.dataDir = ""
+        self.coord = coordType   # flag Galactic, Super Galactic or Dec.a
         self.telIndex = 0
         self.degree = bin_width_deg
         self.total_time_sec = 0.0
@@ -72,13 +74,14 @@ class LatitudeHistogram:
 
     def readHistogram( self, dataDir, verbose=False):
         """
-        read the histogram of Observation Durations verse galactic Latitudes
-        instead of counting events, the previous histogram is read.  The file
-        has this type of format.
+        read the histogram of Observation Durations verse Super galactic
+        Latitudes instead of counting events, the previous histogram is read.
+        The file has this type of format.
 #DATE     = 26May29 
 #TELINDEX = 1 
 #DATADIR  = /media/karl/pi1-data-26May29 
-#BINWIDTH =      4.0 / Degrees 
+#BINWIDTH =      4.0 / Degrees
+#SUPER    = True               < this is added for super galactic coordinates
 #Center   Duration 
 # (deg)     (min)  
    -88.0     0.00 
@@ -98,6 +101,7 @@ class LatitudeHistogram:
         date = ""
         datadir = ""
         degrees = 4.
+        coordType = "Galactic"   # default coordinate is Galactic Latitude
         
         # for all lines in file
         for oneline in lines:
@@ -118,6 +122,8 @@ class LatitudeHistogram:
                 dataDir = lineparts[2]
             elif lineparts[0] == "#BINWIDTH":
                 degree = float( lineparts[2])
+            elif lineparts[0] == "#COORD":
+                coordType = str( lineparts[2])
             elif aChar == "#":
                 continue
             if nparts == 2:
@@ -138,10 +144,11 @@ class LatitudeHistogram:
         self.dataDir = dataDir
         self.degree = degree
         self.total_time_sec = np.sum( self.ys) * 86400.
+        self.coord = coordType
         if verbose:
             n = len(self.centers)
-            print("N: %2d Latitudes (%.1f to %.1f)" % \
-                  (n, self.centers[0], self.centers[n-1]))
+            print("N: %2d %s Latitudes (%.1f to %.1f)" % \
+                  (n, coordType, self.centers[0], self.centers[n-1]))
             nMax = np.argmax( self.normals)
             print("   %2d Max Obs. Time %.1f at %.1f deg" % \
                   (nMax, self.normals[nMax], self.centers[nMax]))
@@ -149,11 +156,18 @@ class LatitudeHistogram:
         return date, dataDir, telIndex, degree, self.xs, self.ys
     # end of readHistogram()
 
-    def plot(self, title="Galactic Latitude Histogram", date="", show=True, \
-             plotType=ASTTYPE, color="", label="", verbose=False):
+    def plotCounts(self, title="Latitude Histogram", date="", show=True, \
+             plotType=ASTTYPE, color="", label="", verbose=False, \
+             coordType = "Galactic Latitude (deg)", xlabel = ""
+             ):
         """
-        plot() allows shows galactic distribution and
+        plotCounts() allows shows galactic distribution and
         diagnosis of issues with observations
+        where:
+        plotType - Integer - ASTTYPE - then duration of observation
+                             EVETYPE - count of events in interval
+        xlabel = string units of plot
+        label  = annotation of plot, often az,el or date range
         """
         # convert fraction of day to minutes
         if plotType == ASTTYPE: 
@@ -187,18 +201,17 @@ class LatitudeHistogram:
             plt.bar(self.centers, self.normals, width=self.bin_width, \
                 align="center", edgecolor="black", color=color, \
                 label=label)
-        plt.xlabel("Galactic Latitude (deg)", fontsize=18)
+        plt.xlabel(xlabel, fontsize=18)
         if plotType == EVETYPE:
-            plt.ylabel("Event Signal/Noise Ratio",fontsize=18)
+            plt.ylabel("Event Counts",fontsize=18)
         else:
             plt.ylabel("Observing Time (Minutes)",fontsize=18)
-    # special galactic latitude range for northern observations
-    #        plt.xlim(-75., 90.)
         plt.xticks(fontsize=14)
         plt.yticks(fontsize=14)
         histmax = max( self.normals)
-        plt.text( -85., histmax*.95, date, fontsize=18)
-        plt.title(title, fontsize=20)
+        plt.text( -90., histmax*.95, date, fontsize=18)
+        plotTitle = title
+        plt.title(plotTitle, fontsize=18)
         # annoate plot with date
         plt.grid(True, linestyle="--", alpha=0.5)
         plt.legend()
@@ -209,16 +222,19 @@ class LatitudeHistogram:
             # end of plot
         return self.centers, self.normals
 
-def plot(title="Galactic Latitude Histogram", date="", show=True, \
-         plotType=ASTTYPE, color="", label=""):
+def plot(title="Latitude Histogram", date="", show=True, \
+         plotType=ASTTYPE, color="", label="", coordType="Galactic",
+         xlabel = ""):
     """
     callable function to plot read values
     """
-    centers, norm_hist = plot(self, title=title, date=date, show=show, \
-         plotType=plotType, color=color, label=label)
+    centers, norm_hist = plotCounts(self, title=title, date=date, show=show, \
+                                    plotType=plotType, color=color, \
+                                    label=label, verbose=verbose, \
+                                    coordType=coordType, xlabel=xlabel)
     return centers, norm_hist
 
-def createLogName( logDirectory, date, telIndex):
+def createLogName( logDirectory, date, telIndex, coordType="Galactic"):
     # assume date string has format 26May28
     # will separate measurement logs into years, months then days
     dateYear = str(date[0:2])    # two digits of year in date string: 26
@@ -228,23 +244,28 @@ def createLogName( logDirectory, date, telIndex):
     # create the directories leading to the log file
     fullpath.fullpath( fullPath)
     # finally prepare to write log file
-    fullPath = fullPath + ("/Histogram-%s-%02d.log" % (date, telIndex))
+    fullPath = fullPath + ("/%s-Histogram-%s-%02d.log" % (coordType, date, telIndex))
     return fullPath
 
 def writeHistogram( logDirectory, date, dataDir, telIndex, degree, \
-                    centers, norm_hist):
+                    centers, norm_hist, coordType = "Galactic"):
     """
     Write out the histogram of Observation Durations verse galactic Latitudes
     """
-    fullPath = createLogName( logDirectory, date, telIndex)
+    fullPath = createLogName( logDirectory, date, telIndex, coordType=coordType)
     f = open( fullPath, 'w')
     f.write("#DATE     = %s \n" % (date))
     f.write("#TELINDEX = %d \n" % (telIndex))
     f.write("#DATADIR  = %s \n" % (dataDir))
     f.write("#BINWIDTH = %8.1f / Degrees \n" % (degree))
+    f.write("#COORD    = %s \n" % (coordType))
+
     nHist = len( norm_hist)
     f.write("#Center   Duration \n")
-    f.write("# (deg)     (min)  \n")
+    if coordType == "Hours":
+        f.write("#(hours)    (min)  \n")
+    else:
+        f.write("# (deg)     (min)  \n")
     for iii in range( nHist):
         f.write("%8.1f %8.2f \n" % \
                 (centers[iii], norm_hist[iii]))

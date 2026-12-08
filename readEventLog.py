@@ -1,7 +1,10 @@
 #/bin/python
 # read in log files from matchevents.py and plot and analyze
 #HISTORY
-#26Dec05 GIL Add verbose options to aid in debugging
+#26Dec08 GIL update for changes to plot labeling
+#26Dec07 GIL Just provide labels to plotCounts, not compute
+#26Dec06 GIL Add plotting relative to Super Galactic Coordinates
+#26Dec0e GIL Add verbose options to aid in debugging
 #26Dec04 GIL Add a help example
 #26Jul08 GIL optionally allow showing galactic latitude durations
 #26Jul03 GIL show galactic observation histogram and only all counts
@@ -40,7 +43,7 @@ import nameToIndex
 
 barcolors = ["gold", "orange", "magenta", "crimson", "darkmagenta", \
                  "mistyrose", "wheat", "lightgrey", "mintcream"]
-barlabels = ["Events", "N < 10", "N > 9", "N > 99", "N > 999", \
+barlabels = ["All Events", "N < 10", "N > 9", "N > 99", "N > 999", \
                  "mistyrose", "wheat", "lightgrey", "mintcream"]
 nnplot = 0
 MAXDIR = 20
@@ -235,7 +238,10 @@ def logSummary( logFileName, flag = " "):
             print("Read %d Days in Log File" % (nDay))
 
     if nB > 0:
-        print( "Found %d events of type '%s'" % (nB, flag))
+        if flag == " ":
+            print( "Found %d events of All types" % (nB))
+        else:
+            print( "Found %d events of type '%s'" % (nB, flag))
     else:
         print( "Found No events of type '%s'" % (flag))
         exit()
@@ -243,7 +249,6 @@ def logSummary( logFileName, flag = " "):
     return dates, eventCounts, \
         bdates, bfiles, bmjds, bteles, bflags, blons, \
         blats, bras, bdecs
-
     # end of logSummary()
     
 def logEvent( logFile, files, event, gallon, gallat):
@@ -283,9 +288,10 @@ def logEvent( logFile, files, event, gallon, gallat):
 
 ## return end of logEvent()
 
-def plotHistogram( nDay, dates, eventCounts, title = ""):
+def plotHistogram( nDay, dates, eventCounts, title = "", coordType = "Days",
+                   xlabel=""):
     """
-    plot several histograms of the event count versus day
+    plot event counts histogram verses different x axies
     where:
     nDay = number of days of event summary
     dates - YYmmmDD string for each date of observation
@@ -321,10 +327,12 @@ def plotHistogram( nDay, dates, eventCounts, title = ""):
     plt.legend()
     if title != "":
         plt.title(title, fountsize=18)
+        xlabel = "%s to %s" % (dates[0], dates[nDay-1])
     else:
-        plt.title("%s to %s Counts" % \
+        plt.title("Events per Date: %s to %s" % \
                   (dates[0], dates[nDay-1]),fontsize=18)
-    plt.xlabel("Day", fontsize=18)
+        xlabel = ""
+    plt.xlabel("Day of Observation %s" % xlabel, fontsize=18)
     plt.ylabel("Number of Events", fontsize=18)
     plt.tick_params(axis='x', labelsize=14)
     plt.tick_params(axis='y', labelsize=14)
@@ -336,7 +344,7 @@ def plotHistogram( nDay, dates, eventCounts, title = ""):
 def plotGalactic( bdates, bfiles, bmjds, bteles, bflags, blons, \
                   blats, bras, bdecs, flag = " ", title = "", date="", \
                   color="", label="", degrees = 4., show=True, \
-                  verbose = False):
+                  verbose = False, xlabel=""):
     """
     plot Events in a histograms of Galactic latitude bin
     where:
@@ -353,11 +361,12 @@ def plotGalactic( bdates, bfiles, bmjds, bteles, bflags, blons, \
         glh.add_measurement( blats[iEvent], 1.)
 
     print("Ploting events of type: %s" % (label))
+
     
-    centers, allEvents = glh.plot( plotType = GalacticHistogram.EVETYPE, \
+    centers, allEvents = glh.plotCounts( plotType = GalacticHistogram.EVETYPE, \
                                    date=date, color=color, \
                                    title=title, label=label, show=show, \
-                                   verbose = verbose)
+                                         verbose = verbose, xlabel=xlabel)
 
     allEvents = np.array( allEvents)
     centers = np.array( centers)
@@ -365,7 +374,7 @@ def plotGalactic( bdates, bfiles, bmjds, bteles, bflags, blons, \
 # end of plotGalactic
 
 def plotEventHistogram( latitudes, scaleEvents, flags, width=4., title = "",
-                        show = True):
+                        show = True, coordType = "Galactic"):
     """
     plot all Events Types on a single plot, versus galactic latitude
     where:
@@ -411,16 +420,22 @@ def plotEventHistogram( latitudes, scaleEvents, flags, width=4., title = "",
                 imax = i
     plt.xlim( xmin-(width/2.), xmax+(width/2.))
     plt.legend()
-    fulltitle = "Event Rate vs Galactic Latitude"
+    fulltitle = "Event Rate vs %s Latitude" % (coordType)
     if title != "":
         fulltitle = fulltitle + " : " + title
     plt.title(fulltitle,fontsize=18)
-    plt.xlabel("Galactic Latitude (deg)", fontsize=18)
+    if coordType == "Super":
+        xlabel = "Super Galactic Latitude (deg)"
+    else:
+        xlabel = "Galactic Latitude (deg)"
+    plt.xlabel(xlabel, fontsize=18)
     plt.ylabel("Scaled Number of Events", fontsize=18)
     plt.tick_params(axis='x', labelsize=14)
     plt.tick_params(axis='y', labelsize=14)
     plt.show()
     # end of plotEventHistogram()
+
+    # now compute peaks and RMS for data in ranges
     for i in range( 5):
         data = np.array(scaleEvents[i])
         data = data[imin:(imax+1)]
@@ -450,7 +465,7 @@ def main():
     
     epilogText = textwrap.dedent('''Read all matched events in log files and plot histograms of events versus Galactic Latitude and other parameters
 
-    Glen Langston 2026 June 2
+    Glen Langston 2026 December 6
 
 Examples:
     python readEventLog.py -v /media/karl/daily/2026/26May/26May-Events.txt
@@ -498,6 +513,10 @@ Examples:
         parser.add_argument('-v', '--verbose', default=False,
                             action='store_true')
 
+        parser.add_argument('-c', '--coord', default="Galactic",
+                            type=str,
+                            help="Plot events versus Galactic (Galactic) Latitude, Super Galactic Latitude (Super) or Declination")
+
         # end of readArgParse()
         return parser.parse_args()
 
@@ -520,7 +539,8 @@ Examples:
         print("No event log names supplied!")
         exit()
 
-    spectra = GalacticHistogram.LatitudeHistogram( inputs.degree)
+    # class to measure time in each x-range (ie Galactic or Super Latitude)
+    spectra = GalacticHistogram.LatitudeHistogram( inputs.degree, inputs.coord)
     # if correcting counts for time in each latitude range
     if inputs.hist != None:
         fullPath = inputs.hist
@@ -528,10 +548,26 @@ Examples:
         # read time in each galactic latitude range
         date, dataDir, telIndex, degree, centers, samples = \
             spectra.readHistogram( fullPath, inputs.verbose)
+        xlabel = ""
         if show:
-            spectra.plot(title="Galactic Spectra Histogram",
-                                   date=date, show=show, \
-                                   label="Spectra")
+            plotTitle = ""
+            coordType = inputs.coord
+            if inputs.coord == "Galactic":
+                plotTitle = "Spectra Histogram"
+                xlabel = "Galactic Latitude (deg)"
+            elif inputs.coord == "Super":
+                plotTitle = "Super Galactic Histogram"
+                xlabel = "Super Galactic Latitude (deg)"
+            elif inputs.coord == "Declination":
+                plotTitle = "Declination Histogram"
+                xlabel = "Declination (deg)"
+            elif inputs.coord == "Hours":
+                plotTitle = "Observing UTC Histogram"
+                xlabel = "UTC (hours)"
+            spectra.plotCounts(title=plotTitle,
+                               date=date, show=show, \
+                               label="Spectra", coordType=inputs.coord, \
+                               xlabel=xlabel)
     centers = spectra.centers
     nCenters = len( centers)
     # create a set of arrays for each type
@@ -557,7 +593,19 @@ Examples:
             # read events of this aFlag type
             dates, eventCounts, \
                 bdates, bfiles, bmjds, bteles, bflags, blons, \
-                blats, bras, bdecs = logSummary(aLog, aFlag) 
+                blats, bras, bdecs = logSummary(aLog, aFlag)
+            # if Events versus Super Galactic Latitude
+            if inputs.coord == "Super":
+                n = len(bras)
+                for iEvent in range(n):
+                    ra = bras[iEvent]
+                    dec = bdecs[iEvent]
+                    supers = SkyCoord(ra * u.deg, dec * u.deg, \
+                                      frame='icrs').supergalactic
+                    blats[iEvent] = supers.sgb.deg
+                    blons[iEvent] = supers.sgl.deg
+                # end for all events
+            # end if computing Super Galactics
             nDay = len( dates)
             if aFlag == " ": 
                 plotHistogram( nDay, dates, eventCounts)
@@ -576,11 +624,15 @@ Examples:
                 decs.append( bdecs[iEvent])
         # end for all types of events 
         # now all events of this type are gathered, plot them
-        title = "Galactic Latitude Histogram: %s" % (barlabels[iFlag])
+        coordType = inputs.coord
+        title = "%s Histogram: %s" % (coordType, barlabels[iFlag])
         date = "%s - %s" % (dates[0], dates[nDay-1])
         lons = np.array( lons)
         lats = np.array( lats)
-        
+        if coordType == "Super":
+            xlabel = "Super Galactic Latitude (deg)"
+        else:
+            xlabel = "Galactic Latitude (deg)"
         latitudes, allEvents = plotGalactic( adates, files, \
                                              mjds, teles, bflags, \
                                              lons, lats, ras, decs, \
@@ -588,6 +640,7 @@ Examples:
                                              title=title, \
                                              color=barcolors[iFlag], \
                                              label=barlabels[iFlag],
+                                             xlabel=xlabel,
                                              show = True, \
                                              verbose=inputs.verbose)
 
@@ -617,7 +670,8 @@ Examples:
     # now plot normalized event rates per latitude
 
     title = "%s - %s" % (dates[0], dates[nDay-1])
-    plotEventHistogram( latitudes, scaleEvents, flags, title=title)
+    plotEventHistogram( latitudes, scaleEvents, flags, title=title,
+                        coordType=coordType)
     # end of main()
     
 # if testing reading of event logs
